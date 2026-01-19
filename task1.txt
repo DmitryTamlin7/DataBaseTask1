@@ -1,0 +1,86 @@
+1
+select * from accounts
+where currency = 'EUR' and status = 'active' and opened_at > '2024-01-01'
+order by opened_at asc;
+
+2
+select full_name, account_type, currency,  status from clients
+inner join accounts on clients.client_id = accounts.client_id
+
+3
+select c.full_name as name, count(a.account_type)  from clients c
+left join accounts a on c.client_id = a.client_id
+group by full_name
+
+4
+select c.full_name, count(a.account_id) from clients c
+join accounts a on c.client_id = a.client_id
+where a.status = 'active'
+group by c.client_id, c.full_name
+having count(a.account_type) > 2
+
+5
+select account_id, sum(amount) as total from transactions
+where txn_type in ('deposit', 'transfer_in')
+group by account_id
+having sum(amount) > (
+	select avg(amount) from transactions 
+	where txn_type in ('deposit', 'transfer_in')
+)
+	
+6
+select c.full_name, sum(t.amount) from clients c
+join accounts a on c.client_id = a.client_id
+join transactions t on a.account_id = t.account_id
+where txn_date between '2025-01-01' and '2025-12-31'
+group by c.client_id, c.full_name
+ORDER BY sum(t.amount) DESC
+limit 5
+
+7
+select full_name, count(t.transaction_id) as counts, 
+	case 
+		when count(t.transaction_id) = 0 then 'inactive'
+		when count(t.transaction_id) between 1 and 5 then 'low'
+		when count(t.transaction_id) between 6 and 20 then 'medium'
+		when count(t.transaction_id) > 20 then 'high'
+		end
+		as activity
+from clients c
+left join accounts a on c.client_id = a.client_id
+left join transactions t on a.account_id = t.account_id
+	and t.txn_date >= CURRENT_DATE - interval '90 days'
+group by c.client_id, c.full_name
+order by counts desc
+
+
+8
+select l.client_id, l.loan_id, l.principal, coalesce(sum(loan_payments.amount), 0) as total
+from loans l
+left join loan_payments on l.loan_id = loan_payments.loan_id and loan_payments.status = 'success'
+group by l.client_id, l.loan_id, l.principal
+having coalesce(sum(loan_payments.amount), 0) < (l.principal * 0.5);
+
+
+9
+
+select c.full_name, a.account_id, cards.expires_at 
+from cards 
+join accounts a on cards.account_id = a.account_id 
+join clients c on a.client_id = c.client_id  
+where cards.status = 'active';
+
+10
+select a.account_id, count(t.transaction_id), 
+	SUM(case 
+		when t.txn_type in ('withdrawal', 'transfer_out', 'fee') 
+		then t.amount 
+	     else 0
+		 end
+) as total
+from accounts a
+left join transactions t on a.account_id = t.account_id
+group by a.account_id
+order by a.account_id
+
+
